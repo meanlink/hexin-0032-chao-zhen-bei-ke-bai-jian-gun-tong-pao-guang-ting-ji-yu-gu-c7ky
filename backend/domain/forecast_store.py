@@ -28,7 +28,7 @@ def persist(conn, info, predictions, mae, training_count):
             [(info["id"], info["run_id"], *row) for row in predictions],
         )
     conn.execute(
-        "UPDATE polishing_forecasts SET state='estimated',holdout_mae_minutes=%s,checkpoint_total=%s,"
+        "UPDATE polishing_forecasts SET state='estimated',sealed_mae_minutes=%s,checkpoint_total=%s,"
         "stop_at_elapsed_min=%s WHERE id=%s",
         (mae, training_count, end_time, info["id"]),
     )

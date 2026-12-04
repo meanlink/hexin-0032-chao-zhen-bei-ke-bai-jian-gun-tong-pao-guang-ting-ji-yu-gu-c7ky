@@ -1,5 +1,10 @@
+from domain import recipe_models
 from domain.inputs import TrialInput
 from domain.trials import create
+
+RECIPES = ("fine", "medium")
+TRIALS_PER_RECIPE = 24
+SEALED_PER_FAMILY = 2
 
 
 def seed(conn):
@@ -19,7 +24,7 @@ def seed(conn):
             ],
         )
 
-    for i in range(36):
+    for i in range(TRIALS_PER_RECIPE * len(RECIPES)):
         reference = f"PILOT-SH-{i + 1:03d}"
         if conn.execute("SELECT id FROM polishing_trials WHERE reference=%s", (reference,)).fetchone():
             continue
@@ -33,7 +38,19 @@ def seed(conn):
         create(conn, TrialInput(
             reference=reference,
             family="nacre" if i % 2 == 0 else "matte",
-            recipe="medium" if i >= 24 else "fine",
+            recipe="medium" if i >= TRIALS_PER_RECIPE else "fine",
             mass_kg=1.4 + (i % 8) * 0.32, load_kg=4.5 + (i % 9) * 0.31,
             target_ra_um=target, points=points,
         ))
+    seal_acceptance_set(conn)
+    for recipe in RECIPES:
+        if conn.execute("SELECT 1 FROM recipe_models WHERE recipe=%s", (recipe,)).fetchone() is None:
+            recipe_models.submit(conn, recipe)
+
+
+def seal_acceptance_set(conn):
+    references = []
+    for lo in (0, TRIALS_PER_RECIPE):
+        block = range(lo, lo + TRIALS_PER_RECIPE)
+        references += [f"PILOT-SH-{i + 1:03d}" for i in block[-SEALED_PER_FAMILY * 2:]]
+    conn.execute("UPDATE polishing_trials SET sealed=true WHERE reference=ANY(%s)", (references,))

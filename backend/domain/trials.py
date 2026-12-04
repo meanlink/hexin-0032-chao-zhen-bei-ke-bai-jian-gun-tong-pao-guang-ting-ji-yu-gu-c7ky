@@ -1,8 +1,11 @@
+from core.errors import DomainError
+
+
 def create(conn, item):
     entry = conn.execute(
-        "INSERT INTO polishing_trials(reference,family,recipe,mass_kg,load_kg,target_ra_um) "
-        "VALUES (%s,%s,%s,%s,%s,%s) RETURNING *",
-        (item.reference, item.family, item.recipe, item.mass_kg, item.load_kg, item.target_ra_um),
+        "INSERT INTO polishing_trials(reference,family,recipe,mass_kg,load_kg,target_ra_um,sealed) "
+        "VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING *",
+        (item.reference, item.family, item.recipe, item.mass_kg, item.load_kg, item.target_ra_um, item.sealed),
     ).fetchone()
     with conn.cursor() as cursor:
         cursor.executemany(
@@ -19,9 +22,17 @@ def listing(conn):
     ).fetchall()
 
 
-def matching(conn, recipe):
-    return conn.execute("SELECT id,family FROM polishing_trials WHERE recipe=%s ORDER BY id DESC LIMIT 512",
-                        (recipe,)).fetchall()
+def seal(conn, trial_id):
+    row = conn.execute("SELECT * FROM polishing_trials WHERE id=%s FOR UPDATE", (trial_id,)).fetchone()
+    if row is None:
+        raise DomainError(404, "Pilot trial not found")
+    trained = conn.execute(
+        "SELECT 1 FROM recipe_models WHERE state IN ('training','active') AND %s=ANY(trial_ids) LIMIT 1",
+        (trial_id,),
+    ).fetchone()
+    if trained is not None:
+        raise DomainError(409, "Trial already trained into a pending or active model and cannot be sealed")
+    return conn.execute("UPDATE polishing_trials SET sealed=true WHERE id=%s RETURNING *", (trial_id,)).fetchone()
 
 
 def training_rows(conn, ids):

@@ -48,6 +48,7 @@ class TrialInput(Body):
     mass_kg: float = Field(ge=0.1, le=100)
     load_kg: float = Field(ge=0.1, le=100)
     target_ra_um: float = Field(ge=0.2, le=8)
+    sealed: bool = False
     points: list[CurvePoint] = Field(min_length=4, max_length=40)
 
     @model_validator(mode="after")

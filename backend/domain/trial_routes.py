@@ -18,3 +18,9 @@ def library(_user=Depends(allow())):
 def write(body: TrialInput, _user=Depends(allow("admin"))):
     with transaction() as conn:
         return trials.create(conn, body)
+
+
+@router.post("/{trial_id}/seal")
+def seal(trial_id: int, _user=Depends(allow("admin"))):
+    with transaction() as conn:
+        return trials.seal(conn, trial_id)
